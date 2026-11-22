@@ -86,6 +86,13 @@
             <version>4.0.1</version>
             <scope>test</scope>
         </dependency>
+        <!-- Boot 4 里 starter-aop 已改名为 starter-aspectj -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aspectj</artifactId>
+        </dependency>
+
+
     </dependencies>
 
     <build>
