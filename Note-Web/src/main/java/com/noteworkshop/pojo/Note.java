@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 笔记实体类，对应数据库表 note
@@ -43,4 +44,9 @@ public class Note {
 
     /** 点赞数（不是 note 表的列，是统计出来的） */
     private Integer likeCount;
+
+    /** 配图地址列表（不是 note 表的列，只用于接收前端参数） */
+    private List<String> imageUrls;
+
+
 }

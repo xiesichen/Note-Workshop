@@ -68,3 +68,64 @@ Content-Type: application/json
   "parentId": 0,
   "content": ""
 }
+###
+POST {{host}}/note/add
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJhZG1pbiIsImlhdCI6MTc5NTMyNjM5MCwiZXhwIjoxNzk1NDEyNzkwfQ.QfnVD9MpG1EnauMtq5PdIbU_aMu6aF63tcrXCHndOIU
+
+{
+  "bookName": "事务测试书",
+  "title": "事务测试-A-正常",
+  "content": "这条应该成功创建，带 2 张图",
+  "isPublic": 1,
+  "imageUrls": [
+    "https://picsum.photos/400/300?random=101",
+    "https://picsum.photos/400/300?random=102"
+  ]
+}
+### ========== 事务测试 B：第 2 张图超长（应回滚）==========
+POST {{host}}/note/add
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwidXNlcm5hbWUiOiJhZG1pbiIsImlhdCI6MTc5NTMyNjM5MCwiZXhwIjoxNzk1NDEyNzkwfQ.QfnVD9MpG1EnauMtq5PdIbU_aMu6aF63tcrXCHndOIU
+
+{
+  "bookName": "事务测试书",
+  "title": "事务测试-B-回滚",
+  "content": "这条不应该被创建",
+  "isPublic": 1,
+  "imageUrls": [
+    "https://picsum.photos/400/300?random=201",
+    "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg"
+  ]
+}
+
+
+### ==================== AI 模块（需先启动 Ollama 并 ollama pull bge-m3）====================
+### AI 基础对话（DeepSeek，OpenAI 兼容协议）
+GET {{host}}/ai/ping?msg=你好
+
+### AI 老师（system 提示词：100 字以内 + 举例子）
+GET {{host}}/ai/coach?msg=什么是IOC
+
+### AI 结构化输出（自动 JSON -> NoteAnalysis：summary / tags / category）
+GET {{host}}/ai/analyze?title=MyBatis分页&content=今天学了分页插件，还学了PageHelper
+
+### AI 流式输出（SSE，逐字返回）
+GET {{host}}/ai/stream?msg=用三句话介绍Spring Boot
+
+### AI 参数化提示词（PromptTemplate：{title} {content} {maxWords}）
+GET {{host}}/ai/summarize?title=MyBatis分页&content=今天学了分页插件&maxWords=40
+
+### AI 多轮记忆（同一 sessionId 连续问两次，第二次应记得名字）
+GET {{host}}/ai/chat?sessionId=u1&msg=我叫谢思辰
+GET {{host}}/ai/chat?sessionId=u1&msg=我叫什么
+
+### 清空某个会话的记忆
+GET {{host}}/ai/chat/clear?sessionId=u1
+
+### ==================== RAG 知识库问答 ====================
+### 1) 重建向量索引：公开笔记 -> 按 400 字切块 -> bge-m3 向量化 -> SimpleVectorStore
+GET {{host}}/ai/rag/rebuild
+
+### 2) 提问：检索 Top3 片段 -> 拼 Prompt -> DeepSeek 回答 + 返回引用来源
+GET {{host}}/ai/rag/ask?q=索引为什么用 B+ 树

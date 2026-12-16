@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 问答 · 笔记工坊</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; background: #f5f5f5; }
+        .header { background: #4a90d9; color: white; padding: 15px 30px;
+            display: flex; justify-content: space-between; align-items: center; }
+        .header a { color: white; text-decoration: none; margin-left: 16px; }
+        .header a:hover { text-decoration: underline; }
+        .header #userArea span { margin-left: 16px; }
+
+        .container { max-width: 820px; margin: 20px auto 120px; }
+
+        .status-bar { background: white; border-radius: 8px; padding: 10px 15px;
+            margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,.06);
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 13px; color: #666; }
+        .status-bar button { border: 1px solid #4a90d9; background: white; color: #4a90d9;
+            border-radius: 4px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+        .status-bar button:hover { background: #eaf3fc; }
+
+        .chat { display: flex; flex-direction: column; gap: 12px; }
+
+        .msg { max-width: 80%; padding: 12px 15px; border-radius: 10px;
+            line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+        .msg.user { align-self: flex-end; background: #4a90d9; color: white;
+            border-bottom-right-radius: 2px; }
+        .msg.ai { align-self: flex-start; background: white; color: #333;
+            box-shadow: 0 2px 5px rgba(0,0,0,.06); border-bottom-left-radius: 2px; }
+        .msg.sys { align-self: center; background: #fff8e6; color: #8a6d3b;
+            font-size: 13px; padding: 8px 14px; }
+
+        .sources { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #eee;
+            font-size: 12px; color: #888; }
+        .source-tag { display: inline-block; background: #eef5fc; color: #2f6ea8;
+            border-radius: 10px; padding: 2px 9px; margin: 3px 4px 0 0; }
+
+        .typing { color: #999; font-style: italic; }
+
+        .input-bar { position: fixed; left: 0; right: 0; bottom: 0;
+            background: white; box-shadow: 0 -2px 8px rgba(0,0,0,.06);
+            padding: 12px 30px; display: flex; gap: 10px;
+            justify-content: center; }
+        .input-bar .inner { width: 100%; max-width: 820px; display: flex; gap: 10px; }
+        .input-bar input { flex: 1; padding: 11px 14px; border: 1px solid #ddd;
+            border-radius: 6px; font-size: 14px; outline: none; }
+        .input-bar input:focus { border-color: #4a90d9; }
+        .input-bar button { padding: 0 22px; border: none; border-radius: 6px;
+            background: #4a90d9; color: white; font-size: 14px; cursor: pointer; }
+        .input-bar button:disabled { background: #a8c8e6; cursor: not-allowed; }
+
+        .tips { text-align: center; color: #aaa; font-size: 12px; margin-top: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2>🤖 笔记 AI 问答</h2>
+    <div>
+        <a href="/">📓 大厅</a>
+        <a href="/hot.html">🔥 热门榜</a>
+        <a href="/my.html" id="myBtn" style="display:none;">📚 我的笔记</a>
+        <span id="userArea"></span>
+    </div>
+</div>
+
+<div class="container">
+    <!-- 顶部状态栏：显示知识库状态 + 手动重建按钮 -->
+    <div class="status-bar">
+        <span id="status">正在准备知识库…</span>
+        <button id="rebuildBtn" onclick="rebuildIndex()">重建索引</button>
+    </div>
+
+    <!-- 聊天区 -->
+    <div class="chat" id="chat">
+        <div class="msg ai">你好，我是你的笔记助手 👋
+可以问我，比如：
+· JVM 内存区域是怎么划分的？
+· 索引为什么用 B+ 树？
+· 垃圾回收有哪些算法？
+
+回答只会依据"公开笔记"的内容，私有笔记不会被检索到。</div>
+    </div>
+
+    <div class="tips">提示：首次提问前会自动把笔记向量化建库；重启应用后需要重建一次（内存版向量库）。</div>
+</div>
+
+<!-- 底部输入栏 -->
+<div class="input-bar">
+    <div class="inner">
+        <input id="q" placeholder="输入你的问题，按回车发送…" autocomplete="off">
+        <button id="sendBtn" onclick="send()">发送</button>
+    </div>
+</div>
+
+<script src="/common.js"></script>
+<script>
+    // ==================== 一、顶栏登录状态（和 index.html 一致）====================
+    const loginUser = getLoginUser();
+    const userArea = document.getElementById('userArea');
+
+    if (loginUser) {
+        userArea.innerHTML = `
+            <span>欢迎，${loginUser.nickname || loginUser.username}</span>
+            <a href="javascript:void(0)" onclick="logout()">退出</a>
+        `;
+        document.getElementById('myBtn').style.display = 'inline';
+    } else {
+        userArea.innerHTML = '<a href="/login.html">登录</a>';
+    }
+
+    // ==================== 二、知识库：自动建索引 + 手动重建 ====================
+    const statusEl = document.getElementById('status');
+
+    // 重建索引：后端返回的是纯文本，所以这里不用 common.js 的 api()（它只处理 JSON）
+    async function rebuildIndex() {
+        statusEl.textContent = '正在把笔记切块并向量化，请稍候…';
+        document.getElementById('rebuildBtn').disabled = true;
+        try {
+            const res = await fetch('/ai/rag/rebuild');
+            const text = await res.text();
+            if (!res.ok) throw new Error(text || ('HTTP ' + res.status));
+            statusEl.textContent = '✅ ' + text;
+            return true;
+        } catch (e) {
+            statusEl.textContent = '❌ 建库失败：' + e.message + '（检查 Ollama 是否在运行）';
+            return false;
+        } finally {
+            document.getElementById('rebuildBtn').disabled = false;
+        }
+    }
+
+    // 页面打开时自动建一次库
+    rebuildIndex();
+
+    // ==================== 三、聊天：发送问题 & 渲染气泡 ====================
+    const chatEl = document.getElementById('chat');
+    const inputEl = document.getElementById('q');
+    const sendBtn = document.getElementById('sendBtn');
+
+    // 往聊天区追加一条消息；返回这个 DOM，方便后面改内容
+    function appendMsg(role, text) {
+        const div = document.createElement('div');
+        div.className = 'msg ' + role;
+        div.textContent = text;
+        chatEl.appendChild(div);
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        return div;
+    }
+
+    // 渲染引用来源
+    function appendSources(bubble, sources) {
+        if (!sources || sources.length === 0) return;
+        const box = document.createElement('div');
+        box.className = 'sources';
+        box.innerHTML = '📎 引用笔记：' + sources
+            .map(s => `<span class="source-tag">${s}</span>`)
+            .join('');
+        bubble.appendChild(box);
+    }
+
+    let sending = false;
+
+    async function send() {
+        const q = inputEl.value.trim();
+        if (!q || sending) return;
+
+        // 先把自己的问题显示出来
+        appendMsg('user', q);
+        inputEl.value = '';
+
+        // 占位气泡（等待中）
+        const bubble = appendMsg('ai', '');
+        bubble.innerHTML = '<span class="typing">正在检索笔记并思考…</span>';
+
+        sending = true;
+        sendBtn.disabled = true;
+
+        try {
+            const res = await fetch('/ai/rag/ask?q=' + encodeURIComponent(q));
+            const data = await res.json();   // { answer, sources }
+
+            if (!res.ok) throw new Error(data.msg || ('HTTP ' + res.status));
+
+            bubble.textContent = data.answer || '（没有返回内容）';
+            appendSources(bubble, data.sources);
+        } catch (e) {
+            bubble.textContent = '❌ 出错了：' + e.message;
+            bubble.classList.add('sys');
+        } finally {
+            sending = false;
+            sendBtn.disabled = false;
+            inputEl.focus();
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+    }
+
+    // 回车发送
+    inputEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            send();
+        }
+    });
+
+    inputEl.focus();
+</script>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.noteworkshop.controller;
 
+import com.noteworkshop.annotation.RequireNoteOwner;
 import com.noteworkshop.pojo.Note;
 import com.noteworkshop.service.NoteService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,7 +64,7 @@ public class NoteController {
         note.setUserId(userId);
 
         log.info("添加笔记: userId={}, title={}", userId, note.getTitle());
-        noteService.add(note);
+        noteService.add(note,note.getImageUrls());
         return note;
     }
 
@@ -72,17 +73,13 @@ public class NoteController {
      *
      * ★ 只有作者本人能改
      */
+    @RequireNoteOwner
     @PutMapping("/update")
     public Note update(@RequestBody Note note, HttpServletRequest request) {
         Integer userId = currentUserId(request);
 
-        Note old = noteService.findById(note.getId());
-        if (old == null) {
-            throw new RuntimeException("笔记不存在或已被删除");
-        }
-        if (!old.getUserId().equals(userId)) {
-            throw new RuntimeException("只能修改自己写的笔记");
-        }
+
+
 
         log.info("更新笔记: id={}, userId={}", note.getId(), userId);
         noteService.update(note);
@@ -109,17 +106,12 @@ public class NoteController {
      *
      * ★ 只有作者本人能删
      */
+    @RequireNoteOwner
     @DeleteMapping("/delete")
     public void delete(@RequestParam("id") Integer noteId, HttpServletRequest request) {
         Integer userId = currentUserId(request);
 
-        Note old = noteService.findById(noteId);
-        if (old == null) {
-            throw new RuntimeException("笔记不存在或已被删除");
-        }
-        if (!old.getUserId().equals(userId)) {
-            throw new RuntimeException("只能删除自己写的笔记");
-        }
+
 
         log.info("删除笔记: id={}, userId={}", noteId, userId);
         noteService.deleteById(noteId);

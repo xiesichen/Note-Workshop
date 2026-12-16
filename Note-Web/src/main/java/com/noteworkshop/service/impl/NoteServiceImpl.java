@@ -2,9 +2,12 @@ package com.noteworkshop.service.impl;
 
 import com.noteworkshop.mapper.NoteMapper;
 import com.noteworkshop.pojo.Note;
+import com.noteworkshop.pojo.NoteImage;
 import com.noteworkshop.service.NoteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.noteworkshop.mapper.NoteImageMapper;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +18,9 @@ public class NoteServiceImpl implements NoteService {
 
     @Autowired
     private NoteMapper noteMapper;
+
+    @Autowired
+    private  NoteImageMapper noteImageMapper;
 
     @Override
     public List<Note> findAll() {
@@ -28,7 +34,8 @@ public class NoteServiceImpl implements NoteService {
     }
 
     @Override
-    public void add(Note note) {
+    @Transactional(rollbackFor = Exception.class)
+    public void add(Note note, List<String>imageUrls) {
         // ① 标题不能为空
         if (note.getTitle() == null || note.getTitle().trim().isEmpty()) {
             throw new RuntimeException("标题不能为空");
@@ -56,6 +63,24 @@ public class NoteServiceImpl implements NoteService {
 
         // ⑤ 插入
         noteMapper.insert(note);
+        Integer noteId= note.getId();
+
+        if (imageUrls !=null && !imageUrls.isEmpty()){
+          for(int i=0;i<imageUrls.size();i++){
+            String url =imageUrls.get(i);
+              if (url == null || url.length() > 255)
+              {
+                  throw new RuntimeException("第" + (i + 1) +"张图片地址过长（不能超过 255 字符）");
+              }
+              noteImageMapper.insert(noteId,url,i);
+
+
+
+          }
+
+
+
+        }
 
     }
 

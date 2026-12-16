@@ -14,7 +14,7 @@ public interface NoteService {
 
     void deleteById(Integer noteId);
 
-    void add(Note note);
+    void add(Note note,List<String> imageUrls);
 
     Note findById(Integer id);
 

@@ -1,0 +1,9 @@
+# ============================================================
+# 本地私有配置示例（这个 .example 文件会提交；真正的 application-local.properties 不会）
+#
+# 用法：
+#   1) 复制本文件为同目录下的 application-local.properties
+#   2) 把下面的 sk-你的DeepSeek密钥 换成你自己的 DeepSeek API Key
+#   3) 也可以不用本文件，改为设置环境变量 DEEPSEEK_API_KEY
+# ============================================================
+spring.ai.openai.api-key=sk-你的DeepSeek密钥
